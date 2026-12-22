@@ -1,0 +1,201 @@
+[
+  {
+    "code": "R-1",
+    "tanggal": "2026-12-22",
+    "nama": "Nabila Erwintria Zaahiya",
+    "pekerjaan": "Magang",
+    "unit": "RSF",
+    "unit_display": "RSF - Magang",
+    "usia": 15,
+    "pilihan": [
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "B",
+      "B",
+      "B",
+      "B",
+      "A",
+      "B",
+      "B",
+      "B",
+      "B",
+      "B"
+    ],
+    "ratings": {
+      "MD": 95,
+      "PD": 40,
+      "TD": 70,
+      "OP": 70,
+      "FR": 80,
+      "EF": 90
+    },
+    "weights": {
+      "MD": 5,
+      "PD": 0,
+      "TD": 2,
+      "OP": 1,
+      "FR": 4,
+      "EF": 3
+    },
+    "products": {
+      "MD": 475,
+      "PD": 0,
+      "TD": 140,
+      "OP": 70,
+      "FR": 320,
+      "EF": 270
+    },
+    "pair_numbers": {
+      "MD": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "PD": [],
+      "TD": [
+        6,
+        10
+      ],
+      "OP": [
+        7
+      ],
+      "FR": [
+        9,
+        12,
+        14,
+        15
+      ],
+      "EF": [
+        8,
+        11,
+        13
+      ]
+    },
+    "selected_codes": [
+      "MD",
+      "MD",
+      "MD",
+      "MD",
+      "MD",
+      "TD",
+      "OP",
+      "EF",
+      "FR",
+      "TD",
+      "EF",
+      "FR",
+      "EF",
+      "FR",
+      "FR"
+    ],
+    "total_product": 1275,
+    "score": 85.0,
+    "category": "Sangat Tinggi",
+    "submitted_at": "2026-12-22 07:55:37"
+  },
+  {
+    "code": "R-2",
+    "tanggal": "2026-12-22",
+    "nama": "Irfann",
+    "pekerjaan": "Magang",
+    "unit": "RSF",
+    "unit_display": "RSF - Magang",
+    "usia": 23,
+    "pilihan": [
+      "A",
+      "A",
+      "B",
+      "A",
+      "B",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B",
+      "A",
+      "B",
+      "B",
+      "B",
+      "B"
+    ],
+    "ratings": {
+      "MD": 60,
+      "PD": 60,
+      "TD": 40,
+      "OP": 70,
+      "FR": 90,
+      "EF": 80
+    },
+    "weights": {
+      "MD": 3,
+      "PD": 2,
+      "TD": 2,
+      "OP": 3,
+      "FR": 4,
+      "EF": 1
+    },
+    "products": {
+      "MD": 180,
+      "PD": 120,
+      "TD": 80,
+      "OP": 210,
+      "FR": 360,
+      "EF": 80
+    },
+    "pair_numbers": {
+      "MD": [
+        1,
+        2,
+        4
+      ],
+      "PD": [
+        8,
+        9
+      ],
+      "TD": [
+        6,
+        11
+      ],
+      "OP": [
+        3,
+        7,
+        10
+      ],
+      "FR": [
+        5,
+        12,
+        14,
+        15
+      ],
+      "EF": [
+        13
+      ]
+    },
+    "selected_codes": [
+      "MD",
+      "MD",
+      "OP",
+      "MD",
+      "FR",
+      "TD",
+      "OP",
+      "PD",
+      "PD",
+      "OP",
+      "TD",
+      "FR",
+      "EF",
+      "FR",
+      "FR"
+    ],
+    "total_product": 1030,
+    "score": 68.67,
+    "category": "Tinggi",
+    "submitted_at": "2026-12-22 08:09:09"
+  }
+]

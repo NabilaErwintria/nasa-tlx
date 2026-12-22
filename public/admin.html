@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel Admin — Rekap Hasil NASA-TLX</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- LOGIN GATE -->
+  <div id="loginView" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="brand-mark login-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <span class="section-tag">Akses Terbatas Evaluator</span>
+      <h1>Panel Admin NASA-TLX</h1>
+      <p class="login-sub">
+        Halaman ini khusus untuk melihat hasil rekapan analisis beban kerja, detail perhitungan,
+        dan mengunduh file Excel real-time.
+      </p>
+
+      <form id="loginForm" class="login-form">
+        <div class="field">
+          <label for="adminPassword">Password Admin</label>
+          <input type="password" id="adminPassword" name="password" placeholder="Masukkan password admin" autocomplete="current-password" required>
+        </div>
+        <div id="loginError" class="login-error" hidden></div>
+        <button type="submit" class="btn btn-primary btn-lg" id="loginBtn" style="width:100%">
+          Masuk ke Dashboard
+        </button>
+      </form>
+
+      <a href="/" class="login-back">← Kembali ke Form Kuesioner</a>
+    </div>
+  </div>
+
+  <!-- ADMIN DASHBOARD -->
+  <div id="adminView" hidden>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"/>
+              <path d="M7 15l4-4 3 3 5-6"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Panel Admin NASA-TLX</h1>
+            <p>Dashboard Hasil &amp; Rekap Real-Time (Khusus Evaluator)</p>
+          </div>
+        </div>
+
+        <div class="header-status">
+          <span class="live-pill" id="livePill" title="Status koneksi real-time ke server">
+            <span class="live-dot"></span>
+            <span id="liveLabel">Menghubungkan...</span>
+          </span>
+          <a class="btn btn-light btn-sm" href="/api/export/xlsx">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Unduh Excel
+          </a>
+          <a class="btn btn-outline-white btn-sm" href="/" target="_blank" rel="noopener">
+            Buka Form
+          </a>
+          <button type="button" class="btn btn-outline-white btn-sm" id="logoutBtn">
+            Keluar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <div class="dash-header">
+        <div>
+          <h2>Rekap Hasil Kuesioner Real-Time</h2>
+          <p>
+            Format tabel dan rumus perhitungan identik dengan sheet <code>Rekap</code> pada file Excel acuan.
+            Setiap jawaban baru dari responden langsung muncul otomatis di sini.
+          </p>
+        </div>
+        <div class="dash-actions">
+          <a class="btn btn-primary btn-sm" href="/api/export/xlsx">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download Excel (.xlsx)
+          </a>
+          <a class="btn btn-outline btn-sm" href="/api/export/csv">
+            Download CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Total Responden</span>
+          <strong class="kpi-value" id="kpiTotal">0</strong>
+          <small class="kpi-sub">Data tersimpan real-time</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Rata-Rata Skor NASA-TLX</span>
+          <strong class="kpi-value" id="kpiAvg">0,00</strong>
+          <small class="kpi-sub" id="kpiAvgCat">Belum ada data</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Indikator Paling Dominan</span>
+          <strong class="kpi-value kpi-value-sm" id="kpiDominant">-</strong>
+          <small class="kpi-sub" id="kpiDominantSub">Berdasarkan total produk</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Rentang Skor</span>
+          <strong class="kpi-value kpi-value-sm" id="kpiRange">-</strong>
+          <small class="kpi-sub">Minimum – Maksimum</small>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Rata-Rata Nilai Produk per Indikator</h3>
+            <p class="card-desc">Bobot × Rating rata-rata seluruh responden</p>
+          </div>
+          <div id="indicatorChart" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Distribusi Kategori Beban Kerja</h3>
+            <p class="card-desc">Klasifikasi berdasarkan batas skor NASA-TLX</p>
+          </div>
+          <div id="categoryChart" class="chart-box"></div>
+        </div>
+      </div>
+
+      <!-- Filter & Table -->
+      <div class="card">
+        <div class="table-toolbar">
+          <div>
+            <h3>Tabel Rekap Responden</h3>
+            <small id="excelPathLabel">File aktif: output/Hasil_Kuesioner_NASA_TLX.xlsx</small>
+          </div>
+          <div class="toolbar-controls">
+            <input type="search" id="searchInput" class="input-sm" placeholder="Cari nama, kode, atau unit...">
+            <select id="categoryFilter" class="input-sm">
+              <option value="">Semua kategori</option>
+              <option value="Sangat Tinggi">Sangat Tinggi (&gt;80)</option>
+              <option value="Tinggi">Tinggi (&gt;60 – 80)</option>
+              <option value="Sedang">Sedang (&gt;40 – 60)</option>
+              <option value="Di bawah Sedang">Di bawah Sedang (≤40)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Responden</th>
+                <th>Unit</th>
+                <th class="num">MD</th>
+                <th class="num">PD</th>
+                <th class="num">TD</th>
+                <th class="num">OP</th>
+                <th class="num">FR</th>
+                <th class="num">EF</th>
+                <th class="num">Total produk</th>
+                <th class="num">Skor</th>
+                <th>Kategori</th>
+                <th>Tanggal</th>
+                <th class="num">Usia</th>
+                <th class="center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="rekapBody">
+              <tr>
+                <td colspan="15" class="empty-cell">Belum ada data responden.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Classification & Formula Reference -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Klasifikasi Skor Beban Kerja</h3>
+            <p class="card-desc">Sesuai rumus sheet Excel acuan</p>
+          </div>
+          <table class="data-table compact-table">
+            <thead>
+              <tr>
+                <th>Rentang Skor</th>
+                <th>Kategori</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>&gt; 80 sampai 100</td><td><span class="badge badge-very-high">Sangat Tinggi</span></td></tr>
+              <tr><td>&gt; 60 sampai 80</td><td><span class="badge badge-high">Tinggi</span></td></tr>
+              <tr><td>&gt; 40 sampai 60</td><td><span class="badge badge-medium">Sedang</span></td></tr>
+              <tr><td>0 sampai 40</td><td><span class="badge badge-low">Di bawah Sedang</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-header compact">
+            <h3>Rumus Perhitungan</h3>
+            <p class="card-desc">Weighted Workload (WWL) NASA-TLX</p>
+          </div>
+          <div class="formula-list">
+            <div class="formula-item">
+              <span>1. Bobot (Tally)</span>
+              <strong>Jumlah pilihan tiap indikator dari 15 perbandingan (Total = 15)</strong>
+            </div>
+            <div class="formula-item">
+              <span>2. Produk</span>
+              <strong>Bobot × Rating (0 – 100)</strong>
+            </div>
+            <div class="formula-item">
+              <span>3. Total Produk (WWL)</span>
+              <strong>MD + PD + TD + OP + FR + EF</strong>
+            </div>
+            <div class="formula-item">
+              <span>4. Skor Akhir</span>
+              <strong>Total Produk ÷ 15</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Panel Evaluator NASA-TLX (Terlindungi Password)</span>
+        <span>Format Output Excel mengikuti <code>Kuesioner_NASA_TLX_27_Responden.xlsx</code></span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal Detail Step by Step -->
+  <div class="modal-backdrop" id="detailModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="section-tag" id="modalEyebrow">Detail Responden</span>
+          <h3 id="modalTitle">Detail NASA-TLX</h3>
+        </div>
+        <button type="button" class="icon-close" id="closeModalBtn" aria-label="Tutup modal">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

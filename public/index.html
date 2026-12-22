@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kuesioner NASA-TLX — Pengukuran Beban Kerja Mental</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Kuesioner NASA-TLX</h1>
+          <p>Pengukuran Analisis Beban Kerja Mental</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="container tabs" aria-label="Navigasi kuesioner">
+      <button type="button" class="tab-btn active" data-tab="form">
+        Isi Kuesioner
+      </button>
+      <button type="button" class="tab-btn" data-tab="guide">
+        Panduan Skala
+      </button>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== TAB 1: FORM KUESIONER ==================== -->
+    <section id="tab-form" class="tab-panel active" aria-labelledby="formHeading">
+      <div class="hero-card">
+        <div>
+          <span class="eyebrow">KUESIONER PENILAIAN BEBAN KERJA</span>
+          <h2 id="formHeading">Kuesioner Pengukuran Beban Kerja Mental (NASA-TLX)</h2>
+          <p>
+            Lengkapi identitas diri, pilih salah satu indikator yang paling berpengaruh pada
+            <strong>15 pasangan</strong> di Bagian A, lalu berikan <strong>rating 0–100</strong>
+            pada 6 indikator di Bagian B sesuai kondisi pekerjaan Anda.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-outline-white btn-sm" id="resetFormBtn">
+            Kosongkan Form
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Stepper -->
+      <div class="progress-bar-card" aria-label="Progres pengisian kuesioner">
+        <div class="progress-step" id="stepIdentity">
+          <span class="step-num">1</span>
+          <div>
+            <strong>Identitas</strong>
+            <small id="stepIdentityText">Belum lengkap</small>
+          </div>
+        </div>
+        <div class="progress-line"></div>
+        <div class="progress-step" id="stepPairs">
+          <span class="step-num">2</span>
+          <div>
+            <strong>Bagian A (Pembobotan)</strong>
+            <small id="stepPairsText">0 / 15 pasangan</small>
+          </div>
+        </div>
+        <div class="progress-line"></div>
+        <div class="progress-step" id="stepRatings">
+          <span class="step-num">3</span>
+          <div>
+            <strong>Bagian B (Rating)</strong>
+            <small id="stepRatingsText">0 / 6 indikator</small>
+          </div>
+        </div>
+        <div class="progress-meter-wrap">
+          <div class="progress-meter-track">
+            <div class="progress-meter-fill" id="overallProgressFill" style="width:0%"></div>
+          </div>
+          <span class="progress-pct" id="overallProgressPct">0%</span>
+        </div>
+      </div>
+
+      <form id="tlxForm" novalidate>
+        <!-- Identitas Responden -->
+        <div class="card">
+          <div class="card-header">
+            <span class="section-tag">Data Responden</span>
+            <h3>Identitas Operator / Responden</h3>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="tanggal">Hari / Tanggal <span class="req">*</span></label>
+              <input type="date" id="tanggal" name="tanggal" required>
+            </div>
+            <div class="field">
+              <label for="nama">Nama Operator / Responden <span class="req">*</span></label>
+              <input type="text" id="nama" name="nama" maxlength="100" placeholder="Contoh: Budi Santoso" required>
+            </div>
+            <div class="field">
+              <label for="pekerjaan">Jenis Pekerjaan / Jabatan <span class="req">*</span></label>
+              <input type="text" id="pekerjaan" name="pekerjaan" maxlength="100" placeholder="Contoh: Operator Produksi / Teller Unit" required>
+            </div>
+            <div class="field">
+              <label for="unit">Unit / Departemen <span class="opt">(opsional)</span></label>
+              <input type="text" id="unit" name="unit" maxlength="100" placeholder="Contoh: Divisi Operasional">
+            </div>
+            <div class="field">
+              <label for="usia">Usia (tahun) <span class="req">*</span></label>
+              <input type="number" id="usia" name="usia" min="15" max="80" placeholder="Contoh: 28" required>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ringkasan Penjelasan Indikator (collapsible) -->
+        <details class="card accordion-card">
+          <summary class="accordion-summary">
+            <span>
+              <strong>Penjelasan 6 Indikator NASA-TLX</strong>
+              <small>Klik untuk membaca definisi setiap indikator sebelum mengisi kuesioner</small>
+            </span>
+            <span class="accordion-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="indicator-def-grid" id="indicatorDefGrid"></div>
+        </details>
+
+        <!-- Bagian A: Perbandingan Berpasangan (15 pasangan, tanpa menampilkan tally bobot) -->
+        <div class="card">
+          <div class="card-header">
+            <span class="section-tag">Bagian A</span>
+            <h3>Perbandingan Berpasangan</h3>
+            <p class="card-desc">
+              Pilih <strong>salah satu</strong> dari dua indikator pada setiap pasangan di bawah ini
+              yang Anda rasakan <strong>paling berpengaruh</strong> dalam melakukan pekerjaan.
+            </p>
+          </div>
+
+          <div class="pairs-list" id="pairsContainer"></div>
+
+          <div class="tally-summary" aria-live="polite">
+            <div class="tally-label">Progres Bagian A:</div>
+            <span class="tally-chip total" id="pairProgressChip">0 / 15 pasangan terjawab</span>
+          </div>
+        </div>
+
+        <!-- Bagian B: Rating 0-100 (skala visual garis 0..100 seperti PDF hal. 87) -->
+        <div class="card">
+          <div class="card-header">
+            <span class="section-tag">Bagian B</span>
+            <h3>Pemberian Rating Indikator (0 – 100)</h3>
+            <p class="card-desc">
+              Berikan penilaian subjektif pada setiap indikator dengan <strong>mengklik garis skala</strong>,
+              menggeser slider, atau mengetik angka 0–100. Kelipatan 5 sesuai lembar kuesioner NASA-TLX.
+            </p>
+          </div>
+
+          <div class="ratings-list" id="ratingsContainer"></div>
+        </div>
+
+        <!-- Submit Bar -->
+        <div class="submit-bar">
+          <div class="submit-info">
+            <div class="submit-status" id="formStatusMsg">Lengkapi semua bagian untuk mengirim kuesioner.</div>
+            <small>Jawaban Anda bersifat rahasia dan hanya dapat diakses oleh evaluator.</small>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+            <span>Kirim Jawaban</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== TAB 2: PANDUAN SKALA ==================== -->
+    <section id="tab-guide" class="tab-panel" aria-labelledby="guideHeading">
+      <div class="card">
+        <div class="card-header">
+          <span class="section-tag">Petunjuk Pengisian</span>
+          <h2 id="guideHeading">Panduan Skala Pengisian Indikator NASA-TLX</h2>
+          <p class="card-desc">
+            Gunakan panduan ini untuk membantu menentukan nilai rating 0–100 sesuai kondisi pekerjaan yang Anda rasakan.
+          </p>
+        </div>
+        <div id="guideContainer" class="guide-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Terima Kasih (tanpa menampilkan skor, bobot, kategori, atau rekapan) -->
+  <div class="modal-backdrop" id="thankYouModal" hidden>
+    <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="thanksTitle">
+      <div class="modal-body thank-you-body">
+        <div class="thank-you-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+        <h3 id="thanksTitle">Terima Kasih!</h3>
+        <p id="thanksMessage">
+          Jawaban kuesioner Anda telah berhasil disimpan. Partisipasi Anda sangat membantu
+          proses evaluasi beban kerja.
+        </p>
+        <button type="button" class="btn btn-primary btn-lg" id="newRespondentBtn">
+          Isi Kuesioner Baru
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Kuesioner Pengukuran Beban Kerja Mental — Metode NASA-TLX</span>
+      <span>Data jawaban Anda dijaga kerahasiaannya</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
