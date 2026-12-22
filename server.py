@@ -1,27 +1,18 @@
-"""Server web real-time Kuesioner NASA-TLX (berbasis Python stdlib + openpyxl).
-
-Memisahkan secara ketat:
-- Halaman publik responden (/)        : hanya form kuesioner & panduan skala (POST /api/submit)
-- Halaman admin terlindungi (/admin) : login password, dashboard real-time, detail, hapus, ekspor Excel/CSV
-"""
+"""Server web real-time Kuesioner NASA-TLX (berbasis Python stdlib + openpyxl)."""
 
 from __future__ import annotations
 
 import csv
-import hmac
 import io
 import json
 import mimetypes
 import os
 import queue
-import secrets
 import tempfile
 import threading
-import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -43,14 +34,9 @@ RESPONSES_FILE = DATA_DIR / "responses.json"
 EXCEL_FILE = OUTPUT_DIR / "Hasil_Kuesioner_NASA_TLX.xlsx"
 ENV_FILE = BASE_DIR / ".env"
 
-SESSION_COOKIE_NAME = "tlx_admin_session"
-SESSION_TTL_SECONDS = 12 * 60 * 60  # 12 jam
-
 DATA_LOCK = threading.Lock()
 SUBSCRIBERS_LOCK = threading.Lock()
-SESSION_LOCK = threading.Lock()
 SSE_SUBSCRIBERS: list[queue.Queue[str]] = []
-ADMIN_SESSIONS: dict[str, float] = {}
 
 
 def load_env_file() -> None:
@@ -63,43 +49,6 @@ def load_env_file() -> None:
             continue
         k, v = line.split("=", 1)
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
-
-def get_admin_password() -> str:
-    return os.environ.get("ADMIN_PASSWORD", "admin123")
-
-
-def create_session() -> str:
-    token = secrets.token_urlsafe(32)
-    now = time.time()
-    with SESSION_LOCK:
-        # Bersihkan sesi kedaluwarsa
-        expired = [t for t, exp in ADMIN_SESSIONS.items() if exp < now]
-        for t in expired:
-            del ADMIN_SESSIONS[t]
-        ADMIN_SESSIONS[token] = now + SESSION_TTL_SECONDS
-    return token
-
-
-def is_valid_session(token: str | None) -> bool:
-    if not token:
-        return False
-    now = time.time()
-    with SESSION_LOCK:
-        exp = ADMIN_SESSIONS.get(token)
-        if exp is None:
-            return False
-        if exp < now:
-            del ADMIN_SESSIONS[token]
-            return False
-        return True
-
-
-def revoke_session(token: str | None) -> None:
-    if not token:
-        return
-    with SESSION_LOCK:
-        ADMIN_SESSIONS.pop(token, None)
 
 
 def load_responses() -> list[dict[str, Any]]:
@@ -268,48 +217,12 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
         ts = datetime.now().strftime("%H:%M:%S")
         print(f"[{ts}] {self.address_string()} - {format % args}")
 
-    def _get_session_token(self) -> str | None:
-        raw_cookie = self.headers.get("Cookie", "")
-        if raw_cookie:
-            jar = cookies.SimpleCookie()
-            try:
-                jar.load(raw_cookie)
-                morsel = jar.get(SESSION_COOKIE_NAME)
-                if morsel and morsel.value:
-                    return morsel.value
-            except cookies.CookieError:
-                pass
-        auth = self.headers.get("Authorization", "")
-        if auth.lower().startswith("bearer "):
-            return auth[7:].strip()
-        return None
-
-    def _is_admin(self) -> bool:
-        return is_valid_session(self._get_session_token())
-
-    def _require_admin(self) -> bool:
-        if not self._is_admin():
-            self._send_json(
-                401,
-                {"ok": False, "error": "Akses ditolak. Silakan login sebagai admin terlebih dahulu."},
-            )
-            return False
-        return True
-
-    def _send_json(
-        self,
-        status: int,
-        data: dict[str, Any],
-        extra_headers: dict[str, str] | None = None,
-    ) -> None:
+    def _send_json(self, status: int, data: dict[str, Any]) -> None:
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
-        if extra_headers:
-            for k, v in extra_headers.items():
-                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(raw)
 
@@ -339,31 +252,11 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
             raise ValueError("Format JSON harus berupa objek.")
         return data
 
-    def _serve_static(self, filename: str) -> None:
-        file_path = (PUBLIC_DIR / filename).resolve()
-        if not str(file_path).startswith(str(PUBLIC_DIR.resolve())) or not file_path.is_file():
-            return self._send_json(404, {"ok": False, "error": "Halaman atau file tidak ditemukan."})
-
-        ctype, _ = mimetypes.guess_type(str(file_path))
-        if not ctype:
-            ctype = "application/octet-stream"
-        if ctype.startswith(("text/", "application/javascript")):
-            ctype += "; charset=utf-8"
-        raw = file_path.read_bytes()
-        return self._send_bytes(200, raw, ctype, {"Cache-Control": "no-cache"})
-
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
 
-        # Status sesi admin
-        if path == "/api/admin/me":
-            return self._send_json(200, {"ok": True, "authenticated": self._is_admin()})
-
-        # Semua endpoint data rekapan & ekspor wajib login admin
         if path == "/api/responses":
-            if not self._require_admin():
-                return
             with DATA_LOCK:
                 responses = load_responses()
             return self._send_json(
@@ -378,8 +271,6 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
             )
 
         if path == "/api/status":
-            if not self._require_admin():
-                return
             with DATA_LOCK:
                 responses = load_responses()
             return self._send_json(
@@ -394,8 +285,6 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
             )
 
         if path == "/api/stream":
-            if not self._require_admin():
-                return
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
@@ -426,8 +315,6 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/export/xlsx":
-            if not self._require_admin():
-                return
             with DATA_LOCK:
                 responses = load_responses()
             wb = build_workbook(responses)
@@ -446,8 +333,6 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
             )
 
         if path == "/api/export/csv":
-            if not self._require_admin():
-                return
             with DATA_LOCK:
                 responses = load_responses()
             buf = io.StringIO()
@@ -501,50 +386,22 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
                 },
             )
 
-        # Halaman HTML terpisah
-        if path in ("/", ""):
-            return self._serve_static("index.html")
-        if path in ("/admin", "/admin/"):
-            return self._serve_static("admin.html")
+        # Static file serving
+        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        file_path = (PUBLIC_DIR / rel).resolve()
+        if not str(file_path).startswith(str(PUBLIC_DIR.resolve())) or not file_path.is_file():
+            return self._send_json(404, {"ok": False, "error": "Halaman atau file tidak ditemukan."})
 
-        # File statis lain (styles.css, app.js, admin.js)
-        return self._serve_static(path.lstrip("/"))
+        ctype, _ = mimetypes.guess_type(str(file_path))
+        if not ctype:
+            ctype = "application/octet-stream"
+        if ctype.startswith(("text/", "application/javascript")):
+            ctype += "; charset=utf-8"
+        raw = file_path.read_bytes()
+        return self._send_bytes(200, raw, ctype, {"Cache-Control": "no-cache"})
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-
-        # Login Admin
-        if parsed.path == "/api/admin/login":
-            try:
-                body = self._read_json_body()
-                password = str(body.get("password", ""))
-                expected = get_admin_password()
-                if not hmac.compare_digest(password.encode("utf-8"), expected.encode("utf-8")):
-                    return self._send_json(401, {"ok": False, "error": "Password admin salah."})
-                token = create_session()
-                cookie_hdr = (
-                    f"{SESSION_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; "
-                    f"Path=/; Max-Age={SESSION_TTL_SECONDS}"
-                )
-                return self._send_json(
-                    200,
-                    {"ok": True, "authenticated": True},
-                    extra_headers={"Set-Cookie": cookie_hdr},
-                )
-            except ValueError as exc:
-                return self._send_json(400, {"ok": False, "error": str(exc)})
-
-        # Logout Admin
-        if parsed.path == "/api/admin/logout":
-            revoke_session(self._get_session_token())
-            cookie_hdr = f"{SESSION_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
-            return self._send_json(
-                200,
-                {"ok": True, "authenticated": False},
-                extra_headers={"Set-Cookie": cookie_hdr},
-            )
-
-        # Submit Kuesioner (PUBLIK untuk responden — TIDAK mengembalikan hasil/skor/rekap!)
         if parsed.path != "/api/submit":
             return self._send_json(404, {"ok": False, "error": "Endpoint tidak ditemukan."})
 
@@ -610,36 +467,28 @@ class NasaTLXHandler(BaseHTTPRequestHandler):
                 excel_ok, excel_msg = save_workbook_atomic(responses, EXCEL_FILE)
                 summary = compute_summary(responses)
 
-            if not excel_ok:
-                print(f"[PERINGATAN EXCEL] {excel_msg}")
             sheets_status = forward_to_google_sheets(entry)
-            if sheets_status.get("enabled") and not sheets_status.get("synced"):
-                print(f"[PERINGATAN GOOGLE SHEETS] {sheets_status.get('error')}")
-
-            # Kirim event real-time HANYA ke subscriber admin yang terautentikasi
             broadcast_event("new_response", {"entry": entry, "summary": summary})
 
-            # Respons ke responden sengaja dibuat minimalis — tanpa skor, bobot, kategori, atau info file
             return self._send_json(
                 201,
                 {
                     "ok": True,
-                    "message": "Terima kasih, jawaban kuesioner Anda telah berhasil disimpan.",
+                    "entry": entry,
+                    "summary": summary,
+                    "excel": {"updated": excel_ok, "message": excel_msg, "path": str(EXCEL_FILE)},
+                    "google_sheets": sheets_status,
                 },
             )
         except ValueError as exc:
             return self._send_json(400, {"ok": False, "error": str(exc)})
         except Exception as exc:
-            print(f"[ERROR SUBMIT] {exc}")
-            return self._send_json(500, {"ok": False, "error": "Gagal menyimpan jawaban. Silakan coba lagi."})
+            return self._send_json(500, {"ok": False, "error": f"Terjadi kesalahan server: {exc}"})
 
     def do_DELETE(self) -> None:
         parsed = urlparse(self.path)
         if not parsed.path.startswith("/api/responses/"):
             return self._send_json(404, {"ok": False, "error": "Endpoint tidak ditemukan."})
-
-        if not self._require_admin():
-            return
 
         code = parsed.path.removeprefix("/api/responses/").strip()
         if not code:
@@ -671,20 +520,14 @@ def main() -> None:
     ensure_initial_files()
     port = int(os.environ.get("PORT", "5000"))
     host = os.environ.get("HOST", "0.0.0.0")
-    using_default_pw = "ADMIN_PASSWORD" not in os.environ
     server = ThreadingHTTPServer((host, port), NasaTLXHandler)
-    print("=" * 68)
+    print("=" * 64)
     print("  KUESIONER NASA-TLX REAL-TIME WEB SERVER")
-    print("=" * 68)
-    print(f"  Form Responden  : http://localhost:{port}")
-    print(f"  Panel Admin     : http://localhost:{port}/admin")
-    if using_default_pw:
-        print("  Password Admin  : admin123 (disarankan ubah via file .env)")
-    else:
-        print("  Password Admin  : (dibaca dari .env)")
+    print("=" * 64)
+    print(f"  Buka di browser : http://localhost:{port}")
     print(f"  File Excel live : {EXCEL_FILE}")
-    print("  Tekan Ctrl+C untuk menghentikan server.")
-    print("=" * 68)
+    print(f"  Tekan Ctrl+C untuk menghentikan server.")
+    print("=" * 64)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1493,3 +1493,129 @@ code {
     width: 100%;
   }
 }
+
+/* ================= Separated Form & Admin Views ================= */
+.submit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.thankyou-card {
+  max-width: 620px;
+  margin: 34px auto;
+  text-align: center;
+  padding: 44px 32px;
+  border-top: 5px solid var(--blue-700);
+}
+
+.thankyou-icon {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: var(--blue-100);
+  color: var(--blue-700);
+  display: grid;
+  place-items: center;
+}
+
+.thankyou-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.thankyou-card h2 {
+  margin: 0 0 10px;
+  color: var(--blue-900);
+  font-size: 1.5rem;
+}
+
+.thankyou-card p {
+  margin: 0 auto 18px;
+  max-width: 460px;
+  color: var(--slate-600);
+  font-size: 0.96rem;
+}
+
+.thankyou-meta {
+  display: inline-block;
+  margin-bottom: 22px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-200);
+  color: var(--blue-800);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.login-wrap {
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+}
+
+.login-card {
+  width: min(430px, 100%);
+  text-align: center;
+  padding: 36px 30px;
+  border-top: 5px solid var(--blue-700);
+}
+
+.login-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  background: var(--blue-50);
+  border: 1px solid var(--blue-200);
+  color: var(--blue-700);
+  display: grid;
+  place-items: center;
+}
+
+.login-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.login-card h2 {
+  margin: 0 0 6px;
+  color: var(--blue-900);
+  font-size: 1.32rem;
+}
+
+.login-card p {
+  margin: 0 0 22px;
+  color: var(--slate-600);
+  font-size: 0.9rem;
+}
+
+.login-error {
+  background: var(--red-100);
+  color: var(--red-700);
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.muted-link {
+  color: var(--slate-500);
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+
+.muted-link:hover {
+  color: var(--blue-700);
+  text-decoration: underline;
+}
+
+[hidden] {
+  display: none !important;
+}

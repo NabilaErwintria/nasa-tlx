@@ -1,0 +1,16 @@
+{
+  "name": "nasa-tlx-web",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Kuesioner NASA-TLX (responden terpisah dari dashboard rekap admin) siap deploy di Vercel dengan output Excel & Google Sheets real-time.",
+  "scripts": {
+    "start": "node dev-server.js",
+    "dev": "node dev-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

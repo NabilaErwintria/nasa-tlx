@@ -1,4 +1,7 @@
 .env
+.env.local
+node_modules/
+.vercel/
+output/*_TERBARU.xlsx
 __pycache__/
 *.pyc
-output/*_TERBARU.xlsx

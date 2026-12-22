@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // Definisi 6 indikator NASA-TLX (sesuai PDF Lampiran hal. 86-88)
+  // Definisi 6 indikator NASA-TLX sesuai PDF Lampiran hal. 86-88
   const INDICATORS_FORM = [
     {
       code: 'MD',
@@ -127,7 +127,7 @@
       el.style.opacity = '0';
       el.style.transition = 'opacity 0.25s';
       setTimeout(() => el.remove(), 260);
-    }, 3800);
+    }, 4200);
   }
 
   function setDefaultDate() {
@@ -138,14 +138,13 @@
     $('tanggal').value = `${yyyy}-${mm}-${dd}`;
   }
 
-  /* ================= Render Form ================= */
   function renderIndicatorDefinitions() {
     $('indicatorDefGrid').innerHTML = INDICATORS_FORM.map(
       (ind) => `
         <div class="def-item">
           <strong>
             <span>${esc(ind.name)}</span>
-            <span class="code-chip">${ind.code} / ${ind.idCode}</span>
+            <span class="code-chip">${ind.idCode}</span>
           </strong>
           <p>${esc(ind.desc)}</p>
         </div>`
@@ -163,7 +162,7 @@
             <input type="radio" name="pair_${i}" value="A" data-pair-index="${i}">
             <span class="pair-box">
               <span class="opt-title">${esc(ia.name)}</span>
-              <span class="opt-code">${ia.code} / ${ia.idCode}</span>
+              <span class="opt-code">${ia.idCode}</span>
             </span>
           </label>
           <div class="pair-vs">VS</div>
@@ -171,7 +170,7 @@
             <input type="radio" name="pair_${i}" value="B" data-pair-index="${i}">
             <span class="pair-box">
               <span class="opt-title">${esc(ib.name)}</span>
-              <span class="opt-code">${ib.code} / ${ib.idCode}</span>
+              <span class="opt-code">${ib.idCode}</span>
             </span>
           </label>
         </div>`;
@@ -214,7 +213,7 @@
             <div>
               <h4 class="rating-title">
                 <span>${idx + 1}. ${esc(ind.name)}</span>
-                <span class="code-chip">${ind.code} / ${ind.idCode}</span>
+                <span class="code-chip">${ind.idCode}</span>
               </h4>
               <p class="rating-q">${esc(ind.question)}</p>
             </div>
@@ -302,7 +301,7 @@
         <div class="guide-card">
           <h4>
             <span>${idx + 1}. ${esc(ind.name)}</span>
-            <span class="code-chip">${ind.code} / ${ind.idCode}</span>
+            <span class="code-chip">${ind.idCode}</span>
           </h4>
           <p class="card-desc">${esc(ind.desc)}</p>
           <ul>
@@ -314,7 +313,6 @@
     ).join('');
   }
 
-  /* ================= Progress ================= */
   function getIdentityComplete() {
     return (
       $('tanggal').value.trim() !== '' &&
@@ -328,33 +326,26 @@
 
   function updateProgress() {
     const answeredPairs = state.pairChoices.filter((ch) => ch === 'A' || ch === 'B').length;
-    $('pairProgressChip').textContent = `${answeredPairs} / 15 pasangan terjawab`;
-
     const idDone = getIdentityComplete();
     const ratedCount = Object.keys(state.ratings).length;
 
+    $('pairCountChip').textContent = `${answeredPairs} / 15 pasangan terjawab`;
     $('stepIdentity').classList.toggle('done', idDone);
     $('stepIdentityText').textContent = idDone ? 'Sudah lengkap' : 'Belum lengkap';
-
     $('stepPairs').classList.toggle('done', answeredPairs === 15);
     $('stepPairsText').textContent = `${answeredPairs} / 15 pasangan`;
-
     $('stepRatings').classList.toggle('done', ratedCount === 6);
     $('stepRatingsText').textContent = `${ratedCount} / 6 indikator`;
 
-    const totalUnits = 1 + 15 + 6;
-    const doneUnits = (idDone ? 1 : 0) + answeredPairs + ratedCount;
-    const pct = Math.round((doneUnits / totalUnits) * 100);
+    const pct = Math.round((((idDone ? 1 : 0) + answeredPairs + ratedCount) / 22) * 100);
     $('overallProgressFill').style.width = `${pct}%`;
     $('overallProgressPct').textContent = `${pct}%`;
 
     const msg = $('formStatusMsg');
     msg.classList.remove('error');
-    if (pct === 100) {
-      msg.textContent = 'Semua bagian sudah lengkap — siap dikirim!';
-    } else {
-      msg.textContent = `Progres pengisian ${pct}%. Lengkapi semua bagian sebelum mengirim.`;
-    }
+    msg.textContent = pct === 100
+      ? 'Semua bagian sudah lengkap — siap dikirim!'
+      : `Progres pengisian ${pct}%. Lengkapi semua bagian sebelum mengirim.`;
   }
 
   function resetForm(keepDate = true) {
@@ -372,7 +363,6 @@
     updateProgress();
   }
 
-  /* ================= Submit (hanya pesan terima kasih) ================= */
   async function handleSubmit(e) {
     e.preventDefault();
     const statusMsg = $('formStatusMsg');
@@ -407,9 +397,11 @@
       return;
     }
 
+    const respondentName = $('nama').value.trim();
+    const respondentDate = $('tanggal').value;
     const payload = {
-      tanggal: $('tanggal').value,
-      nama: $('nama').value.trim(),
+      tanggal: respondentDate,
+      nama: respondentName,
       pekerjaan: $('pekerjaan').value.trim(),
       unit: $('unit').value.trim(),
       usia: Number($('usia').value),
@@ -420,7 +412,7 @@
     const btn = $('submitBtn');
     btn.disabled = true;
     statusMsg.classList.remove('error');
-    statusMsg.textContent = 'Mengirim jawaban Anda...';
+    statusMsg.textContent = 'Mengirim jawaban...';
 
     try {
       const res = await fetch('/api/submit', {
@@ -430,25 +422,23 @@
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Gagal menyimpan jawaban.');
+        throw new Error(data.error || 'Gagal mengirim jawaban.');
       }
 
+      // Tampilkan HANYA halaman ucapan terima kasih tanpa skor, kategori, atau hasil rekap
       resetForm(true);
-      $('thanksMessage').textContent =
-        data.message || 'Jawaban kuesioner Anda telah berhasil disimpan. Terima kasih atas partisipasi Anda.';
-      $('thankYouModal').hidden = false;
+      $('thankYouMeta').textContent = `Responden: ${respondentName} • Tanggal: ${respondentDate}`;
+      $('formWrapper').hidden = true;
+      $('thankYouCard').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Jawaban Anda berhasil dikirim. Terima kasih!', 'success');
     } catch (err) {
-      statusMsg.textContent = `Gagal mengirim: ${err.message}`;
+      statusMsg.textContent = `Gagal mengirim: ${err.message}. Jawaban Anda masih tersimpan di form.`;
       statusMsg.classList.add('error');
       showToast(`Gagal mengirim: ${err.message}`, 'error');
     } finally {
       btn.disabled = false;
     }
-  }
-
-  function closeThankYou() {
-    $('thankYouModal').hidden = true;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function switchTab(tabName) {
@@ -482,12 +472,10 @@
       resetForm(true);
       showToast('Formulir dikosongkan.', 'info');
     });
-    $('newRespondentBtn').addEventListener('click', closeThankYou);
-    $('thankYouModal').addEventListener('click', (e) => {
-      if (e.target === $('thankYouModal')) closeThankYou();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('thankYouModal').hidden) closeThankYou();
+    $('fillAgainBtn').addEventListener('click', () => {
+      $('thankYouCard').hidden = true;
+      $('formWrapper').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 

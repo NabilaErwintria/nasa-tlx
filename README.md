@@ -1,72 +1,107 @@
-# Kuesioner NASA-TLX Web (Real-Time Excel & Spreadsheet)
+# Kuesioner NASA-TLX Web (Terpisah Responden & Admin — Siap Deploy Vercel)
 
-Aplikasi website bertema **biru dan putih** untuk kuesioner penilaian analisis beban kerja mental menggunakan metode **NASA-TLX**, mengacu pada:
-- **Desain kuesioner**: `2021_TA_IND_170601044_LAMPIRAN.pdf` (identitas operator, penjelasan 6 indikator, 15 perbandingan berpasangan, skala rating visual 0–100, dan panduan skala 0–25 / 26–50 / 51–75 / 76–100).
-- **Format output Excel**: `Kuesioner_NASA_TLX_27_Responden.xlsx` (sheet `Baca Dulu`, `Rekap`, dan satu sheet perhitungan per responden `R-1`, `R-2`, ... lengkap dengan rumus `IF`, `COUNTIF`, `SUM`, `ROUND`, `TEXT`, tautan lintas-sheet, header `#D9E1F2`, teks input biru `#0000FF`, tautan hijau `#008000`, dan highlight skor/kategori `#FFF2CC`).
+Website bertema **biru dan putih** untuk kuesioner penilaian analisis beban kerja mental menggunakan metode **NASA-TLX**, dengan pemisahan penuh antara **halaman responden** dan **halaman rekap admin**, serta siap di-deploy ke **Vercel**.
 
-## Fitur Utama
-1. **Form Kuesioner NASA-TLX lengkap** sesuai PDF lampiran:
-   - Identitas: Hari/Tanggal, Nama Operator/Responden, Jenis Pekerjaan, Unit/Departemen (opsional), Usia.
-   - **Bagian A**: 15 perbandingan berpasangan dengan rekap bobot (tally) sementara otomatis.
-   - **Bagian B**: 6 skala rating visual bergaris (0–100, kelipatan 5, tanda tengah 50 lebih tinggi) lengkap dengan keterangan rentang 0–25 / 26–50 / 51–75 / 76–100 secara langsung.
-   - Tombol **Isi Contoh (Citra)** untuk pengujian cepat (terverifikasi sesuai sheet `BNI-1`: total produk `1245`, skor `83,00`, kategori `Sangat Tinggi`).
-2. **Update Excel Real-Time**:
-   - Setiap ada responden baru menekan **Kirim Jawaban**, file `output/Hasil_Kuesioner_NASA_TLX.xlsx` langsung diperbarui otomatis beserta sheet baru (`R-1`, `R-2`, ...) dan baris baru pada `Rekap`.
-   - Jika file `.xlsx` sedang dibuka di Microsoft Excel (terkunci Windows), data tetap aman tersimpan di `data/responses.json`, salinan terbaru disimpan ke `output/Hasil_Kuesioner_NASA_TLX_TERBARU.xlsx`, dan tombol **Download Excel (.xlsx)** selalu menghasilkan versi terbaru.
-3. **Dashboard & Rekap Real-Time (SSE)**:
-   - Terhubung secara real-time melalui Server-Sent Events (`/api/stream`), jadi setiap input baru langsung tampil di tabel rekap & grafik tanpa perlu refresh browser.
-   - Dilengkapi pencarian, filter kategori, modal **Detail Step-by-Step**, hapus data, **Download Excel (.xlsx)**, dan **Download CSV**.
-4. **Opsional: Sinkronisasi Real-Time ke Google Sheets**:
-   - Tersedia script siap pakai di `apps-script/Code.gs` dengan format sheet dan rumus yang identik dengan Excel acuan.
+## Pemisahan Halaman & Keamanan
+| Halaman | URL | Akses | Isi |
+| --- | --- | --- | --- |
+| **Formulir Responden** | `/` | Publik | Hanya formulir identitas, 15 perbandingan berpasangan, skala rating 0–100, panduan skala, dan layar *Terima Kasih* setelah mengirim. **Tidak menampilkan skor, kategori, bobot, jumlah responden, link admin, maupun tombol Excel.** |
+| **Panel Admin & Rekap** | `/admin` | Wajib Login (`ADMIN_PASSWORD`) | Dashboard KPI, grafik, tabel `Rekap`, detail perhitungan *step-by-step*, hapus responden, **Download Excel (.xlsx)**, **Download CSV**, dan tombol **Buka Google Sheets**. |
 
-## Cara Menjalankan (Lokal di Windows)
+Endpoint `POST /api/submit` hanya mengembalikan:
+```json
+{ "ok": true, "message": "Terima kasih, jawaban kuesioner Anda telah berhasil direkam." }
+```
+Seluruh endpoint data & ekspor (`/api/admin/responses`, `/api/admin/export/xlsx`, `/api/admin/export/csv`) dilindungi cookie sesi `HttpOnly` bertanda tangan HMAC-SHA256 dan akan mengembalikan `401 Unauthorized` jika belum login sebagai admin.
 
-### Prasyarat
-- Python 3.10+ (paket `openpyxl` sudah terpasang; jika belum, jalankan `pip install -r requirements.txt`).
+---
 
-### Menjalankan Server
-- **Cara cepat**: klik ganda file **`start.bat`**.
-- **Atau lewat terminal**:
-  ```powershell
-  cd "e:\1. Magang\28. Beban Kerja Nasa TLX\nasa-tlx-web"
-  python server.py
-  ```
-- Buka browser di **`http://localhost:5000`**.
-- File Excel yang diperbarui real-time ada di:
-  `output\Hasil_Kuesioner_NASA_TLX.xlsx`
+## Panduan Deploy ke Vercel + Google Sheets Real-Time
 
-## Integrasi Google Sheets Real-Time (Opsional)
-Jika Anda juga ingin setiap input baru masuk ke Google Sheets secara real-time:
-1. Buat Google Spreadsheet baru → buka **Extensions > Apps Script**.
-2. Salin seluruh isi `apps-script/Code.gs` ke editor Apps Script.
-3. Ubah nilai `SECRET` menjadi kata rahasia Anda sendiri, lalu simpan.
-4. Klik **Deploy > New deployment > Web app**:
-   - *Execute as*: **Me**
-   - *Who has access*: **Anyone**
-5. Salin URL yang berakhiran `/exec`.
-6. Salin `.env.example` menjadi `.env`, lalu isi:
-   ```env
-   GOOGLE_SCRIPT_URL=https://script.google.com/macros/s/XXXX/exec
-   GOOGLE_SCRIPT_SECRET=kata_rahasia_anda
-   ```
-7. Restart `python server.py`. Setiap input baru otomatis masuk ke **file Excel lokal** sekaligus **Google Sheets** secara real-time!
+Karena server Vercel tidak menyimpan file permanen di disk, penyimpanan **real-time** menggunakan **Google Sheets (Apps Script)** — gratis dan format spreadsheet-nya identik dengan `Kuesioner_NASA_TLX_27_Responden.xlsx`.
 
-## Struktur Folder
+### Langkah 1: Siapkan Google Sheets
+1. Buka Google Sheets, buat spreadsheet baru.
+2. Klik **Extensions > Apps Script**.
+3. Hapus kode bawaan, lalu tempel seluruh isi file **`apps-script/Code.gs`**.
+4. Ganti nilai `SECRET` pada baris atas dengan kata rahasia panjang Anda sendiri, lalu klik **Save**.
+5. Klik **Deploy > New deployment**:
+   - Select type: **Web app**
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+6. Berikan izin akses saat diminta, lalu salin URL yang berakhiran `/exec`.
+7. Salin juga URL Google Spreadsheet Anda dari address bar browser (opsional, untuk tombol *Buka Google Sheets* di panel admin).
+
+> **Catatan:** Saat pertama kali ada input masuk, script otomatis membuat sheet `Baca Dulu`, `Rekap`, sheet responden (`R-1`, `R-2`, …), serta sheet tersembunyi `_RawData` (jangan hapus `_RawData` karena dipakai dashboard `/admin` dan ekspor `.xlsx`).
+
+### Langkah 2: Deploy ke Vercel
+#### Opsi A — Lewat CLI
+```powershell
+cd "e:\1. Magang\28. Beban Kerja Nasa TLX\nasa-tlx-web"
+npm install
+npx vercel
+```
+Lalu tambahkan Environment Variables di dashboard Vercel (**Project Settings > Environment Variables**):
+| Key | Nilai |
+| --- | --- |
+| `ADMIN_PASSWORD` | Password kuat untuk login ke `/admin` |
+| `SESSION_SECRET` | String acak panjang untuk tanda tangan sesi login |
+| `GOOGLE_SCRIPT_URL` | URL Web App Apps Script (berakhiran `/exec`) |
+| `GOOGLE_SCRIPT_SECRET` | Sama persis dengan `SECRET` di `apps-script/Code.gs` |
+| `GOOGLE_SHEETS_URL` | *(Opsional)* URL spreadsheet Google Sheets |
+
+Setelah variabel tersimpan, deploy produksi:
+```powershell
+npx vercel --prod
+```
+
+#### Opsi B — Lewat GitHub + Dashboard Vercel
+1. Push folder `nasa-tlx-web` ke repository GitHub.
+2. Buka Vercel → **Add New Project** → pilih repository tersebut.
+3. Masukkan Environment Variables di atas sebelum/sesudah klik **Deploy**.
+4. Bagikan **hanya URL utama** (`https://domain-anda.vercel.app/`) kepada responden. Simpan URL `https://domain-anda.vercel.app/admin` untuk Anda/tim peneliti.
+
+---
+
+## Menjalankan Secara Lokal (Uji Coba di Komputer)
+1. Salin `.env.example` menjadi `.env.local` dan isi minimal `ADMIN_PASSWORD` (bila `GOOGLE_SCRIPT_URL` dikosongkan di lokal, data otomatis tersimpan di `data/responses.json` dan `output/Hasil_Kuesioner_NASA_TLX.xlsx`).
+2. Jalankan `npm install` (sekali saja agar fitur ekspor `.xlsx` aktif).
+3. Jalankan `npm start` atau klik ganda **`start.bat`**.
+4. Buka:
+   - Form Responden: **`http://localhost:3000/`**
+   - Dashboard Admin: **`http://localhost:3000/admin`**
+
+---
+
+## Struktur Proyek
 ```text
 nasa-tlx-web/
-├── server.py                      # Server HTTP real-time (API + SSE + static files)
-├── excel_exporter.py              # Pembuat & updater Excel sesuai format acuan
-├── requirements.txt               # Dependensi Python (openpyxl)
-├── start.bat                      # Launcher sekali klik untuk Windows
-├── .env.example                   # Contoh konfigurasi Google Sheets & port
-├── data/
-│   └── responses.json             # Penyimpanan data responden
-├── output/
-│   └── Hasil_Kuesioner_NASA_TLX.xlsx  # File Excel hasil real-time
-├── public/
-│   ├── index.html                 # Antarmuka website biru-putih
-│   ├── styles.css                 # Tema visual biru-putih responsif
-│   └── app.js                     # Logika form, skala visual, SSE & dashboard
-└── apps-script/
-    └── Code.gs                    # Script Google Sheets real-time (opsional)
+├── vercel.json                 # Routing (/admin, /api/admin/export/*) & security headers
+├── package.json                # Dependensi (exceljs) & script start
+├── dev-server.js               # Server preview lokal yang identik dengan Vercel
+├── start.bat                   # Launcher lokal Windows
+├── .env.example                # Contoh Environment Variables
+├── apps-script/
+│   └── Code.gs                 # Google Sheets Web App (submit, list, delete + format Excel acuan)
+├── lib/
+│   ├── auth.js                 # Verifikasi password admin & cookie sesi HMAC-SHA256
+│   ├── nasaTlx.js              # Validasi & perhitungan NASA-TLX + CSV
+│   ├── excelBuilder.js         # Pembuat file .xlsx (ExcelJS) sesuai format acuan
+│   └── store.js                # Adapter Google Sheets (Vercel) / lokal (dev)
+├── api/
+│   ├── submit.js               # POST publik (responden) — hanya mengembalikan pesan sukses
+│   └── admin/
+│       ├── login.js            # POST login admin
+│       ├── logout.js           # POST logout admin
+│       ├── check.js            # GET status sesi admin
+│       ├── responses.js        # GET rekap & DELETE responden (wajib login)
+│       └── export.js           # GET ekspor .xlsx / .csv (wajib login)
+└── public/
+    ├── index.html              # Halaman kuesioner khusus responden
+    ├── app.js                  # Logika form responden & layar terima kasih
+    ├── admin.html              # Halaman login & dashboard khusus admin
+    ├── admin.js                # Logika dashboard admin, modal detail, hapus, ekspor
+    └── styles.css              # Desain biru-putih bersama
 ```
+
+> Setiap kali mengubah `apps-script/Code.gs`, jangan lupa memperbarui versi deployment di Apps Script: **Deploy > Manage deployments > Edit > Version: New version**.

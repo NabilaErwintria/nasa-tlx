@@ -1,9 +1,13 @@
 /**
- * Google Apps Script - Sinkronisasi Real-Time Kuesioner NASA-TLX
- * Format sheet 100% mengikuti Kuesioner_NASA_TLX_27_Responden.xlsx:
- *   - Baca Dulu
- *   - Rekap (A: Kode, B: Responden, C: Unit, D..I: MD/PD/TD/OP/FR/EF, J: Total produk, K: Skor, L: Kategori, M: Tanggal, N: Usia)
- *   - Sheet per responden (R-1, R-2, ...) dengan rumus COUNTIF, produk, SUM, Skor / 15, dan IF Kategori
+ * Google Apps Script — Backend Spreadsheet Real-Time Kuesioner NASA-TLX (untuk Vercel)
+ *
+ * Fitur:
+ *  - action: "submit" -> Menambah baris ke sheet Rekap + membuat sheet R-1, R-2, ... persis format Excel acuan
+ *  - action: "list"   -> Mengembalikan seluruh data responden dari sheet tersembunyi _RawData untuk halaman /admin
+ *  - action: "delete" -> Menghapus responden dari Rekap, menghapus sheet R-x, dan menghapus dari _RawData
+ *
+ * Keamanan:
+ *  - Semua permintaan wajib menyertakan SECRET yang cocok dengan GOOGLE_SCRIPT_SECRET di Vercel.
  */
 
 const SECRET = 'GANTI_DENGAN_KATA_RAHASIA';
@@ -37,13 +41,20 @@ const PAIRS = [
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    const d = JSON.parse(e.postData.contents);
-    if (SECRET && d.secret !== SECRET) {
+    const req = JSON.parse(e.postData.contents);
+    if (!SECRET || req.secret !== SECRET) {
       return jsonOut({ ok: false, error: 'Akses ditolak: secret tidak cocok.' });
     }
-    lock.waitLock(20000);
-    const result = simpanResponden(d);
-    return jsonOut({ ok: true, code: result.code });
+    lock.waitLock(25000);
+
+    const action = req.action || 'submit';
+    if (action === 'list') {
+      return jsonOut(handleList());
+    }
+    if (action === 'delete') {
+      return jsonOut(handleDelete(req.code));
+    }
+    return jsonOut(handleSubmit(req.data || req));
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
@@ -76,6 +87,16 @@ function applyTable(sh, row, col, values, options) {
   return rng;
 }
 
+function getRawSheet(ss) {
+  let raw = ss.getSheetByName('_RawData');
+  if (!raw) {
+    raw = ss.insertSheet('_RawData');
+    raw.getRange(1, 1, 1, 2).setValues([['Kode', 'JSON']]);
+    raw.hideSheet();
+  }
+  return raw;
+}
+
 function pastikanSheetDasar(ss) {
   let info = ss.getSheetByName('Baca Dulu');
   if (!info) {
@@ -84,10 +105,11 @@ function pastikanSheetDasar(ss) {
     const notes = [
       ['HASIL KUESIONER PENGUKURAN BEBAN KERJA MENTAL (NASA-TLX)'],
       ['Rumus: Produk = bobot × rating; Skor = jumlah produk ÷ 15. Bobot berasal dari 15 perbandingan berpasangan.'],
-      ['Spreadsheet ini diperbarui secara otomatis (real-time) setiap ada input baru dari website kuesioner.'],
+      ['Spreadsheet ini diperbarui otomatis (real-time) setiap ada input baru dari website kuesioner.'],
       ['Struktur sheet mengikuti format Kuesioner_NASA_TLX_27_Responden.xlsx: Baca Dulu, Rekap, dan R-1, R-2, ...'],
       ['Batas kategori: >80 Sangat Tinggi; >60 s.d. 80 Tinggi; >40 s.d. 60 Sedang; ≤40 Di bawah Sedang.'],
       ['Warna: teks biru = input responden, teks hijau = tautan antar-sheet, header biru muda (#D9E1F2), highlight skor (#FFF2CC).'],
+      ['Catatan: Jangan hapus sheet tersembunyi _RawData karena dipakai halaman Admin untuk membaca rekap & ekspor Excel.'],
     ];
     info.getRange(1, 1, notes.length, 1).setValues(notes).setFontFamily('Arial').setFontSize(10).setWrap(true);
     info.getRange('A1').setFontWeight('bold').setFontSize(11).setFontColor('#0F2A52');
@@ -105,20 +127,18 @@ function pastikanSheetDasar(ss) {
     rek.setFrozenRows(1);
     rek.setFrozenColumns(3);
   }
+  getRawSheet(ss);
   return rek;
 }
 
-function simpanResponden(d) {
+function handleSubmit(d) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const rek = pastikanSheetDasar(ss);
+  const raw = getRawSheet(ss);
 
-  // Gunakan kode dari server jika dikirim, atau buat kode berikutnya
-  let kode = d.code && !ss.getSheetByName(d.code) ? d.code : null;
-  if (!kode) {
-    let n = Math.max(1, rek.getLastRow());
-    while (ss.getSheetByName('R-' + n)) n++;
-    kode = 'R-' + n;
-  }
+  let n = Math.max(1, rek.getLastRow());
+  while (ss.getSheetByName('R-' + n)) n++;
+  const kode = 'R-' + n;
 
   const sh = ss.insertSheet(kode, ss.getNumSheets());
   [60, 220, 380, 145, 180].forEach((w, i) => sh.setColumnWidth(i + 1, w));
@@ -132,11 +152,13 @@ function simpanResponden(d) {
 
   const pairRows = [];
   const pairNums = { MD: [], PD: [], TD: [], OP: [], FR: [], EF: [] };
+  const weights = { MD: 0, PD: 0, TD: 0, OP: 0, FR: 0, EF: 0 };
   PAIRS.forEach(([a, b], i) => {
     const r = 5 + i;
     const ch = String(d.pilihan[i]).toUpperCase();
     const chosen = ch === 'A' ? a : b;
     pairNums[chosen].push(i + 1);
+    weights[chosen] += 1;
     pairRows.push([
       i + 1,
       IND_NAMES[a] + ' (' + a + ')',
@@ -195,7 +217,7 @@ function simpanResponden(d) {
     .setFontFamily('Arial')
     .setFontSize(10);
 
-  // Tambah baris ke sheet Rekap dengan tautan antar-sheet
+  // Tambah baris ke Rekap dengan tautan antar-sheet
   const ref = `'${kode}'!`;
   const row = rek.getLastRow() + 1;
   applyTable(rek, row, 1, [[
@@ -218,5 +240,97 @@ function simpanResponden(d) {
   rek.getRange(row, 11).setNumberFormat('0.00');
   rek.getRange(row, 13, 1, 2).setHorizontalAlignment('center');
 
-  return { code: kode };
+  // Simpan salinan terstruktur di _RawData
+  const products = {};
+  let totalProduct = 0;
+  INDICATORS.forEach(([k]) => {
+    const p = Math.round(weights[k] * Number(d.ratings[k]) * 100) / 100;
+    products[k] = p;
+    totalProduct += p;
+  });
+  totalProduct = Math.round(totalProduct * 100) / 100;
+  const score = Math.round((totalProduct / 15) * 100) / 100;
+  const category = totalProduct / 15 > 80 ? 'Sangat Tinggi' : totalProduct / 15 > 60 ? 'Tinggi' : totalProduct / 15 > 40 ? 'Sedang' : 'Di bawah Sedang';
+
+  const record = {
+    code: kode,
+    tanggal: d.tanggal,
+    nama: d.nama,
+    pekerjaan: d.pekerjaan,
+    unit: d.unit || '',
+    unit_display: unitDisplay,
+    usia: Number(d.usia),
+    pilihan: d.pilihan.map((x) => String(x).toUpperCase()),
+    ratings: d.ratings,
+    weights: weights,
+    products: products,
+    pair_numbers: pairNums,
+    total_product: totalProduct,
+    score: score,
+    category: category,
+    submitted_at: d.submitted_at || new Date().toISOString(),
+  };
+  raw.appendRow([kode, JSON.stringify(record)]);
+
+  return { ok: true };
+}
+
+function handleList() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  pastikanSheetDasar(ss);
+  const raw = getRawSheet(ss);
+  const lastRow = raw.getLastRow();
+  const responses = [];
+  if (lastRow >= 2) {
+    const values = raw.getRange(2, 1, lastRow - 1, 2).getValues();
+    values.forEach(([, jsonStr]) => {
+      try {
+        if (jsonStr) responses.push(JSON.parse(jsonStr));
+      } catch (_) {}
+    });
+  }
+  return {
+    ok: true,
+    responses: responses,
+    sheetsUrl: ss.getUrl(),
+  };
+}
+
+function handleDelete(code) {
+  const target = String(code || '').trim();
+  if (!target) return { ok: false, error: 'Kode responden tidak valid.' };
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const rek = ss.getSheetByName('Rekap');
+  const raw = getRawSheet(ss);
+
+  let found = false;
+  if (rek && rek.getLastRow() >= 2) {
+    const codes = rek.getRange(2, 1, rek.getLastRow() - 1, 1).getValues();
+    for (let i = codes.length - 1; i >= 0; i--) {
+      if (String(codes[i][0]).trim() === target) {
+        rek.deleteRow(i + 2);
+        found = true;
+      }
+    }
+  }
+
+  const sh = ss.getSheetByName(target);
+  if (sh) {
+    ss.deleteSheet(sh);
+    found = true;
+  }
+
+  if (raw.getLastRow() >= 2) {
+    const rawCodes = raw.getRange(2, 1, raw.getLastRow() - 1, 1).getValues();
+    for (let i = rawCodes.length - 1; i >= 0; i--) {
+      if (String(rawCodes[i][0]).trim() === target) {
+        raw.deleteRow(i + 2);
+        found = true;
+      }
+    }
+  }
+
+  if (!found) return { ok: false, error: 'Responden ' + target + ' tidak ditemukan.' };
+  return { ok: true, deleted: target };
 }

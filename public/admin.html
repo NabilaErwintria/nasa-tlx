@@ -3,101 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>Panel Admin — Rekap Hasil NASA-TLX</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- LOGIN GATE -->
-  <div id="loginView" class="login-screen" hidden>
-    <div class="login-card">
-      <div class="brand-mark login-logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-        </svg>
-      </div>
-      <span class="section-tag">Akses Terbatas Evaluator</span>
-      <h1>Panel Admin NASA-TLX</h1>
-      <p class="login-sub">
-        Halaman ini khusus untuk melihat hasil rekapan analisis beban kerja, detail perhitungan,
-        dan mengunduh file Excel real-time.
-      </p>
-
-      <form id="loginForm" class="login-form">
-        <div class="field">
-          <label for="adminPassword">Password Admin</label>
-          <input type="password" id="adminPassword" name="password" placeholder="Masukkan password admin" autocomplete="current-password" required>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
         </div>
-        <div id="loginError" class="login-error" hidden></div>
-        <button type="submit" class="btn btn-primary btn-lg" id="loginBtn" style="width:100%">
-          Masuk ke Dashboard
+        <div>
+          <h1>Panel Admin — Rekap NASA-TLX</h1>
+          <p>Halaman Khusus Peneliti / Admin (Terpisah dari Formulir Responden)</p>
+        </div>
+      </div>
+
+      <div class="header-status" id="adminHeaderActions" hidden>
+        <span class="live-pill connected" id="syncPill">
+          <span class="live-dot"></span>
+          <span id="syncLabel">Real-Time Aktif</span>
+        </span>
+        <button type="button" class="btn btn-outline-white btn-sm" id="copyFormLinkBtn">
+          Salin Link Kuesioner
         </button>
-      </form>
-
-      <a href="/" class="login-back">← Kembali ke Form Kuesioner</a>
+        <button type="button" class="btn btn-light btn-sm" id="logoutBtn">
+          Keluar
+        </button>
+      </div>
     </div>
-  </div>
+  </header>
 
-  <!-- ADMIN DASHBOARD -->
-  <div id="adminView" hidden>
-    <header class="site-header">
-      <div class="container header-inner">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 3v18h18"/>
-              <path d="M7 15l4-4 3 3 5-6"/>
-            </svg>
-          </div>
-          <div>
-            <h1>Panel Admin NASA-TLX</h1>
-            <p>Dashboard Hasil &amp; Rekap Real-Time (Khusus Evaluator)</p>
-          </div>
+  <main class="container main-content">
+    <!-- ==================== LOGIN GATE ==================== -->
+    <section id="loginView" class="login-wrap">
+      <div class="card login-card">
+        <div class="login-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
         </div>
+        <h2>Masuk ke Dashboard Rekap</h2>
+        <p>
+          Masukkan password admin untuk melihat rekap data responden dan mengunduh laporan Excel.
+        </p>
 
-        <div class="header-status">
-          <span class="live-pill" id="livePill" title="Status koneksi real-time ke server">
-            <span class="live-dot"></span>
-            <span id="liveLabel">Menghubungkan...</span>
-          </span>
-          <a class="btn btn-light btn-sm" href="/api/export/xlsx">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            Unduh Excel
-          </a>
-          <a class="btn btn-outline-white btn-sm" href="/" target="_blank" rel="noopener">
-            Buka Form
-          </a>
-          <button type="button" class="btn btn-outline-white btn-sm" id="logoutBtn">
-            Keluar
+        <form id="loginForm">
+          <div class="field" style="text-align:left;margin-bottom:14px">
+            <label for="adminPasswordInput">Password Admin</label>
+            <input type="password" id="adminPasswordInput" autocomplete="current-password" placeholder="Masukkan password admin" required>
+          </div>
+          <div class="login-error" id="loginError" hidden></div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%" id="loginBtn">
+            Masuk Dashboard
           </button>
+        </form>
+        <div style="margin-top:16px">
+          <a href="/" class="muted-link">&larr; Kembali ke Formulir Responden</a>
         </div>
       </div>
-    </header>
+    </section>
 
-    <main class="container main-content">
+    <!-- ==================== DASHBOARD ADMIN ==================== -->
+    <section id="dashboardView" hidden>
       <div class="dash-header">
         <div>
-          <h2>Rekap Hasil Kuesioner Real-Time</h2>
-          <p>
-            Format tabel dan rumus perhitungan identik dengan sheet <code>Rekap</code> pada file Excel acuan.
-            Setiap jawaban baru dari responden langsung muncul otomatis di sini.
-          </p>
+          <h2>Rekap Hasil Analisis Beban Kerja (NASA-TLX)</h2>
+          <p id="storageModeText">Memuat sumber data...</p>
         </div>
         <div class="dash-actions">
-          <a class="btn btn-primary btn-sm" href="/api/export/xlsx">
+          <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">
+            Muat Ulang
+          </button>
+          <a class="btn btn-outline btn-sm" id="openSheetsBtn" href="#" target="_blank" rel="noopener" hidden>
+            Buka Google Sheets
+          </a>
+          <a class="btn btn-outline btn-sm" href="/api/admin/export/csv">
+            Download CSV
+          </a>
+          <a class="btn btn-primary btn-sm" href="/api/admin/export/xlsx">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
             Download Excel (.xlsx)
-          </a>
-          <a class="btn btn-outline btn-sm" href="/api/export/csv">
-            Download CSV
           </a>
         </div>
       </div>
@@ -107,7 +101,7 @@
         <div class="kpi-card">
           <span class="kpi-label">Total Responden</span>
           <strong class="kpi-value" id="kpiTotal">0</strong>
-          <small class="kpi-sub">Data tersimpan real-time</small>
+          <small class="kpi-sub">Data tersimpan</small>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">Rata-Rata Skor NASA-TLX</span>
@@ -144,12 +138,12 @@
         </div>
       </div>
 
-      <!-- Filter & Table -->
+      <!-- Table -->
       <div class="card">
         <div class="table-toolbar">
           <div>
             <h3>Tabel Rekap Responden</h3>
-            <small id="excelPathLabel">File aktif: output/Hasil_Kuesioner_NASA_TLX.xlsx</small>
+            <small id="lastSyncText">Format kolom sesuai sheet Rekap pada file Excel acuan</small>
           </div>
           <div class="toolbar-controls">
             <input type="search" id="searchInput" class="input-sm" placeholder="Cari nama, kode, atau unit...">
@@ -192,82 +186,35 @@
           </table>
         </div>
       </div>
+    </section>
+  </main>
 
-      <!-- Classification & Formula Reference -->
-      <div class="charts-grid">
-        <div class="card">
-          <div class="card-header compact">
-            <h3>Klasifikasi Skor Beban Kerja</h3>
-            <p class="card-desc">Sesuai rumus sheet Excel acuan</p>
-          </div>
-          <table class="data-table compact-table">
-            <thead>
-              <tr>
-                <th>Rentang Skor</th>
-                <th>Kategori</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>&gt; 80 sampai 100</td><td><span class="badge badge-very-high">Sangat Tinggi</span></td></tr>
-              <tr><td>&gt; 60 sampai 80</td><td><span class="badge badge-high">Tinggi</span></td></tr>
-              <tr><td>&gt; 40 sampai 60</td><td><span class="badge badge-medium">Sedang</span></td></tr>
-              <tr><td>0 sampai 40</td><td><span class="badge badge-low">Di bawah Sedang</span></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="card-header compact">
-            <h3>Rumus Perhitungan</h3>
-            <p class="card-desc">Weighted Workload (WWL) NASA-TLX</p>
-          </div>
-          <div class="formula-list">
-            <div class="formula-item">
-              <span>1. Bobot (Tally)</span>
-              <strong>Jumlah pilihan tiap indikator dari 15 perbandingan (Total = 15)</strong>
-            </div>
-            <div class="formula-item">
-              <span>2. Produk</span>
-              <strong>Bobot × Rating (0 – 100)</strong>
-            </div>
-            <div class="formula-item">
-              <span>3. Total Produk (WWL)</span>
-              <strong>MD + PD + TD + OP + FR + EF</strong>
-            </div>
-            <div class="formula-item">
-              <span>4. Skor Akhir</span>
-              <strong>Total Produk ÷ 15</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <span>Panel Evaluator NASA-TLX (Terlindungi Password)</span>
-        <span>Format Output Excel mengikuti <code>Kuesioner_NASA_TLX_27_Responden.xlsx</code></span>
-      </div>
-    </footer>
-  </div>
-
-  <!-- Modal Detail Step by Step -->
+  <!-- Modal Detail Perhitungan -->
   <div class="modal-backdrop" id="detailModal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-header">
         <div>
-          <span class="section-tag" id="modalEyebrow">Detail Responden</span>
-          <h3 id="modalTitle">Detail NASA-TLX</h3>
+          <span class="section-tag" id="modalEyebrow">Detail Perhitungan</span>
+          <h3 id="modalTitle">Lembar Responden</h3>
         </div>
         <button type="button" class="icon-close" id="closeModalBtn" aria-label="Tutup modal">&times;</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
-      <div class="modal-footer" id="modalFooter"></div>
+      <div class="modal-footer">
+        <a class="btn btn-outline btn-sm" href="/api/admin/export/xlsx">Download Excel (.xlsx)</a>
+        <button type="button" class="btn btn-primary btn-sm" id="modalOkBtn">Tutup</button>
+      </div>
     </div>
   </div>
 
-  <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Panel Admin NASA-TLX — Akses Terbatas</span>
+      <span>Format Output Excel mengikuti <code>Kuesioner_NASA_TLX_27_Responden.xlsx</code></span>
+    </div>
+  </footer>
 
   <script src="admin.js"></script>
 </body>

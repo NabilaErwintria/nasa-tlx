@@ -8,7 +8,7 @@
     TD: { name: 'Kebutuhan Waktu', idCode: 'KW' },
     OP: { name: 'Performansi', idCode: 'P' },
     FR: { name: 'Tingkat Frustrasi', idCode: 'TF' },
-    EF: { name: 'Tingkat Usaha', idCode: 'TU' },
+    EF: { name: 'Usaha', idCode: 'TU' },
   };
   const PAIRS = [
     ['MD', 'PD'], ['MD', 'TD'], ['MD', 'OP'], ['MD', 'EF'], ['MD', 'FR'],
@@ -21,7 +21,7 @@
   const state = {
     responses: [],
     summary: null,
-    eventSource: null,
+    pollTimer: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -61,144 +61,139 @@
     }, 4000);
   }
 
-  /* ================= Auth View Switching ================= */
-  function showLoginView() {
-    disconnectSSE();
-    $('adminView').hidden = true;
+  function showLoginView(message = '') {
+    stopPolling();
     $('loginView').hidden = false;
-    $('adminPassword').focus();
+    $('dashboardView').hidden = true;
+    $('adminHeaderActions').hidden = true;
+    if (message) {
+      $('loginError').textContent = message;
+      $('loginError').hidden = false;
+    } else {
+      $('loginError').hidden = true;
+    }
   }
 
-  function showAdminView() {
+  function showDashboardView() {
     $('loginView').hidden = true;
-    $('adminView').hidden = false;
+    $('dashboardView').hidden = false;
+    $('adminHeaderActions').hidden = false;
     loadResponses();
-    connectSSE();
+    startPolling();
+  }
+
+  function startPolling() {
+    stopPolling();
+    state.pollTimer = setInterval(() => {
+      if (!document.hidden && !$('dashboardView').hidden) {
+        loadResponses(true);
+      }
+    }, 10000);
+  }
+
+  function stopPolling() {
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
   }
 
   async function checkSession() {
     try {
-      const res = await fetch('/api/admin/me', { cache: 'no-store' });
+      const res = await fetch('/api/admin/check', { cache: 'no-store' });
       const data = await res.json();
-      if (data.ok && data.authenticated) {
-        showAdminView();
+      if (!data.passwordConfigured) {
+        showLoginView('ADMIN_PASSWORD belum diatur di Environment Variables server / Vercel.');
+        return;
+      }
+      if (data.authenticated) {
+        showDashboardView();
       } else {
         showLoginView();
       }
-    } catch (_) {
-      showLoginView();
+    } catch {
+      showLoginView('Tidak dapat terhubung ke server.');
     }
   }
 
   async function handleLogin(e) {
     e.preventDefault();
-    const errBox = $('loginError');
+    const pwd = $('adminPasswordInput').value;
     const btn = $('loginBtn');
-    errBox.hidden = true;
+    $('loginError').hidden = true;
     btn.disabled = true;
 
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: $('adminPassword').value }),
+        body: JSON.stringify({ password: pwd }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Password salah.');
+        throw new Error(data.error || 'Login gagal.');
       }
-      $('adminPassword').value = '';
-      showAdminView();
-      showToast('Berhasil masuk ke panel admin.', 'success');
+      $('adminPasswordInput').value = '';
+      showDashboardView();
+      showToast('Berhasil masuk ke Dashboard Admin.', 'success');
     } catch (err) {
-      errBox.textContent = err.message;
-      errBox.hidden = false;
-      $('adminPassword').select();
+      $('loginError').textContent = err.message;
+      $('loginError').hidden = false;
     } finally {
       btn.disabled = false;
     }
   }
 
   async function handleLogout() {
-    try {
-      await fetch('/api/admin/logout', { method: 'POST' });
-    } catch (_) {}
-    state.responses = [];
-    state.summary = null;
+    await fetch('/api/admin/logout', { method: 'POST' });
     showLoginView();
     showToast('Anda telah keluar dari panel admin.', 'info');
   }
 
-  /* ================= Data Loading & Real-Time SSE ================= */
-  async function loadResponses() {
+  async function loadResponses(silent = false) {
     try {
-      const res = await fetch('/api/responses', { cache: 'no-store' });
+      const res = await fetch('/api/admin/responses', { cache: 'no-store' });
       if (res.status === 401) {
-        showLoginView();
+        showLoginView('Sesi berakhir. Silakan login kembali.');
         return;
       }
       const data = await res.json();
-      if (!data.ok) return;
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Gagal memuat data.');
+      }
+
       state.responses = data.responses || [];
       state.summary = data.summary;
-      if (data.excel_file) {
-        $('excelPathLabel').textContent = `File aktif: ${data.excel_file}`;
+
+      const modeLabel =
+        data.storageMode === 'google_sheets'
+          ? 'Sumber data: Google Sheets Real-Time (sinkronisasi otomatis)'
+          : 'Sumber data: Penyimpanan Lokal (data/responses.json + output/Hasil_Kuesioner_NASA_TLX.xlsx)';
+      $('storageModeText').textContent = modeLabel;
+
+      if (data.sheetsUrl) {
+        $('openSheetsBtn').href = data.sheetsUrl;
+        $('openSheetsBtn').hidden = false;
+      } else {
+        $('openSheetsBtn').hidden = true;
       }
+
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      $('lastSyncText').textContent = `Diperbarui otomatis setiap 10 detik • Sinkron terakhir: ${now}`;
+      $('syncLabel').textContent = 'Real-Time Aktif';
+      $('syncPill').classList.add('connected');
+      $('syncPill').classList.remove('offline');
+
       renderDashboard();
+      if (!silent) showToast('Data rekap diperbarui.', 'info');
     } catch (err) {
-      console.error('Gagal memuat data:', err);
+      $('syncLabel').textContent = 'Gangguan Koneksi';
+      $('syncPill').classList.remove('connected');
+      $('syncPill').classList.add('offline');
+      if (!silent) showToast(`Gagal memuat: ${err.message}`, 'error');
     }
   }
 
-  function connectSSE() {
-    disconnectSSE();
-    const pill = $('livePill');
-    const label = $('liveLabel');
-
-    if (!window.EventSource) {
-      pill.classList.add('offline');
-      label.textContent = 'Polling Mode';
-      return;
-    }
-
-    const es = new EventSource('/api/stream');
-    state.eventSource = es;
-
-    es.addEventListener('connected', () => {
-      pill.classList.add('connected');
-      pill.classList.remove('offline');
-      label.textContent = 'Live Real-Time';
-    });
-    es.addEventListener('new_response', (ev) => {
-      loadResponses();
-      try {
-        const d = JSON.parse(ev.data);
-        if (d.entry) {
-          label.textContent = `Masuk: ${d.entry.code}`;
-          showToast(
-            `Responden baru: ${d.entry.nama} (${d.entry.code}) — Skor ${formatNum(d.entry.score)}`,
-            'success'
-          );
-          setTimeout(() => (label.textContent = 'Live Real-Time'), 3200);
-        }
-      } catch (_) {}
-    });
-    es.addEventListener('deleted_response', () => loadResponses());
-    es.onerror = () => {
-      pill.classList.remove('connected');
-      pill.classList.add('offline');
-      label.textContent = 'Menyambung ulang...';
-    };
-  }
-
-  function disconnectSSE() {
-    if (state.eventSource) {
-      state.eventSource.close();
-      state.eventSource = null;
-    }
-  }
-
-  /* ================= Rendering Dashboard ================= */
   function renderDashboard() {
     const s = state.summary;
     const total = s ? s.total : 0;
@@ -221,7 +216,6 @@
       $('kpiRange').textContent = `${formatNum(s.min_score)} – ${formatNum(s.max_score)}`;
     }
 
-    // Indicator chart
     const stats = (s && s.indicator_stats) || [];
     const maxAvgProd = Math.max(50, ...stats.map((x) => x.avg_product));
     $('indicatorChart').innerHTML =
@@ -239,7 +233,6 @@
             })
             .join('');
 
-    // Category chart
     const cats = (s && s.categories) || {};
     const catDefs = [
       ['Sangat Tinggi', 'cat-vh'],
@@ -274,10 +267,10 @@
       if (cat && r.category !== cat) return false;
       if (!q) return true;
       return (
-        r.code.toLowerCase().includes(q) ||
-        r.nama.toLowerCase().includes(q) ||
-        (r.unit_display || '').toLowerCase().includes(q) ||
-        (r.pekerjaan || '').toLowerCase().includes(q)
+        String(r.code || '').toLowerCase().includes(q) ||
+        String(r.nama || '').toLowerCase().includes(q) ||
+        String(r.unit_display || '').toLowerCase().includes(q) ||
+        String(r.pekerjaan || '').toLowerCase().includes(q)
       );
     });
 
@@ -285,7 +278,7 @@
       $('rekapBody').innerHTML =
         '<tr><td colspan="15" class="empty-cell">' +
         (state.responses.length === 0
-          ? 'Belum ada data responden masuk.'
+          ? 'Belum ada responden yang mengisi kuesioner.'
           : 'Tidak ada data yang cocok dengan filter pencarian.') +
         '</td></tr>';
       return;
@@ -318,7 +311,6 @@
       .join('');
   }
 
-  /* ================= Detail Modal & Delete ================= */
   function showDetailModal(entry) {
     $('modalEyebrow').textContent = `Detail Lembar ${entry.code}`;
     $('modalTitle').textContent = `${entry.nama} (${entry.code})`;
@@ -340,18 +332,6 @@
         </tr>`;
     }).join('');
 
-    const maxProd = Math.max(100, ...EXCEL_ORDER.map((c) => Number(entry.products[c] || 0)));
-    const barChartHtml = EXCEL_ORDER.map((code) => {
-      const val = Number(entry.products[code] || 0);
-      const pct = Math.min(100, (val / maxProd) * 100);
-      return `
-        <div class="bar-row">
-          <div class="bar-label">${code} (${IND_INFO[code].idCode})</div>
-          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-          <div class="bar-val">${val}</div>
-        </div>`;
-    }).join('');
-
     const pairTableRows = PAIRS.map(([a, b], idx) => {
       const ch = entry.pilihan[idx];
       const chosen = ch === 'A' ? a : b;
@@ -368,7 +348,7 @@
     $('modalBody').innerHTML = `
       <div class="result-banner">
         <div>
-          <div style="font-size:0.86rem;opacity:.86">${esc(entry.unit_display || entry.pekerjaan)} • ${esc(entry.tanggal)} • Usia ${entry.usia} tahun</div>
+          <div style="font-size:0.86rem;opacity:.88">${esc(entry.unit_display || entry.pekerjaan)} • ${esc(entry.tanggal)} • Usia ${entry.usia} tahun</div>
           <div style="margin-top:6px"><span class="badge ${badgeClass(entry.category)}" style="font-size:.86rem">${esc(entry.category)}</span></div>
         </div>
         <div style="text-align:right">
@@ -398,16 +378,13 @@
               <td colspan="2">Total</td>
               <td class="num">15</td>
               <td class="num">-</td>
-              <td>Total produk ÷ 15 = ${entry.total_product} ÷ 15 = ${formatNum(entry.score)}</td>
+              <td>${entry.total_product} ÷ 15 = ${formatNum(entry.score)}</td>
               <td class="num">${entry.total_product}</td>
               <td>Bobot valid</td>
             </tr>
           </tbody>
         </table>
       </div>
-
-      <h4 style="margin:0 0 8px;color:var(--blue-900)">Kontribusi Produk per Indikator</h4>
-      <div class="chart-box" style="min-height:auto;margin-bottom:16px">${barChartHtml}</div>
 
       <details class="accordion-card" style="border:1px solid var(--blue-100);border-radius:10px">
         <summary class="accordion-summary" style="padding:10px 14px">
@@ -430,31 +407,17 @@
         </div>
       </details>
     `;
-
-    $('modalFooter').innerHTML = `
-      <a class="btn btn-outline btn-sm" href="/api/export/xlsx">Download Excel (.xlsx)</a>
-      <button type="button" class="btn btn-primary btn-sm" id="modalOkBtn">Tutup</button>
-    `;
-    $('modalOkBtn').onclick = closeModal;
     $('detailModal').hidden = false;
   }
 
-  function closeModal() {
-    $('detailModal').hidden = true;
-  }
-
   async function deleteRespondent(code) {
-    if (!confirm(`Hapus data responden ${code}? File Excel real-time juga akan diperbarui.`)) return;
+    if (!confirm(`Hapus data responden ${code}? Spreadsheet & file Excel akan ikut diperbarui.`)) return;
     try {
-      const res = await fetch(`/api/responses/${encodeURIComponent(code)}`, { method: 'DELETE' });
-      if (res.status === 401) {
-        showLoginView();
-        return;
-      }
+      const res = await fetch(`/api/admin/responses?code=${encodeURIComponent(code)}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal menghapus data.');
-      showToast(`Responden ${code} dihapus dan Excel diperbarui.`, 'success');
-      loadResponses();
+      showToast(`Responden ${code} berhasil dihapus.`, 'success');
+      loadResponses(true);
     } catch (err) {
       showToast(`Gagal menghapus: ${err.message}`, 'error');
     }
@@ -463,15 +426,18 @@
   function init() {
     $('loginForm').addEventListener('submit', handleLogin);
     $('logoutBtn').addEventListener('click', handleLogout);
+    $('refreshBtn').addEventListener('click', () => loadResponses(false));
+    $('copyFormLinkBtn').addEventListener('click', async () => {
+      const url = `${window.location.origin}/`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(`Link kuesioner disalin: ${url}`, 'success');
+      } catch {
+        prompt('Salin link kuesioner untuk responden:', url);
+      }
+    });
     $('searchInput').addEventListener('input', renderTable);
     $('categoryFilter').addEventListener('change', renderTable);
-    $('closeModalBtn').addEventListener('click', closeModal);
-    $('detailModal').addEventListener('click', (e) => {
-      if (e.target === $('detailModal')) closeModal();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('detailModal').hidden) closeModal();
-    });
     $('rekapBody').addEventListener('click', (e) => {
       const dBtn = e.target.closest('[data-detail]');
       if (dBtn) {
@@ -481,6 +447,14 @@
       }
       const delBtn = e.target.closest('[data-delete]');
       if (delBtn) deleteRespondent(delBtn.dataset.delete);
+    });
+    $('closeModalBtn').addEventListener('click', () => ($('detailModal').hidden = true));
+    $('modalOkBtn').addEventListener('click', () => ($('detailModal').hidden = true));
+    $('detailModal').addEventListener('click', (e) => {
+      if (e.target === $('detailModal')) $('detailModal').hidden = true;
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('detailModal').hidden) $('detailModal').hidden = true;
     });
 
     checkSession();
